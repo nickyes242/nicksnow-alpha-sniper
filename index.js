@@ -10,47 +10,47 @@ const client = new Client({
 
 const postedCAs = new Set();
 
-client.once("ready", () => {
+const TELEGRAM_URL = "https://t.me/s/Apexcoinz";
+const VIP_ROLE_ID = "1465123134758719528";
+
+client.once("clientReady", () => {
     console.log(`✅ ${client.user.tag} online`);
 
+    checkTelegram();
     setInterval(checkTelegram, 15000);
 });
 
 async function checkTelegram() {
     try {
-
-        const response = await axios.get(
-            "https://t.me/s/Apexcoinz"
-        );
+        const response = await axios.get(TELEGRAM_URL);
 
         const $ = cheerio.load(response.data);
 
         const messages = $(".tgme_widget_message_text");
 
-        const latest = messages.last().text();
+        messages.each(async (i, el) => {
+            const text = $(el).text();
 
-        const match = latest.match(
-            /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/
-        );
+            const matches = text.match(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g);
 
-        if (!match) return;
+            if (!matches) return;
 
-        const ca = match[0];
+            for (const ca of matches) {
+                if (postedCAs.has(ca)) continue;
 
-        if (postedCAs.has(ca)) return;
+                postedCAs.add(ca);
 
-        postedCAs.add(ca);
+                const channel = await client.channels.fetch(
+                    process.env.POST_CHANNEL_ID
+                );
 
-        const channel =
-            await client.channels.fetch(
-                process.env.POST_CHANNEL_ID
-            );
+                await channel.send(
+                    `<@&${VIP_ROLE_ID}>\n\n🚀 SNIPER LOCKED TARGET\n\n${ca}`
+                );
 
-        await channel.send(
-            `🚀 **SNIPER LOCKED TARGET**\n\nCA:\n\`${ca}\``
-        );
-
-        console.log("Posted:", ca);
+                console.log("Posted:", ca);
+            }
+        });
 
     } catch (err) {
         console.log(err.message);
